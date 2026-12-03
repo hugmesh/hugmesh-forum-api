@@ -217,11 +217,10 @@ class posting_service
     }
 
     /**
-     * Apply a moderation ACTION to a topic: hide (soft-delete topic), lock, unlock, delete,
-     * or restore (undo a hide/delete: the topic becomes visible again).
+     * Apply a moderation ACTION to a topic: hide (soft-delete topic), lock, or delete.
      *
      * @param array  $topic_row
-     * @param string $action hide|lock|unlock|delete|restore.
+     * @param string $action hide|lock|delete.
      * @param int    $actor_id
      * @param string $reason
      * @return void
@@ -233,29 +232,6 @@ class posting_service
         if ($action === 'lock')
         {
             $this->set_topic_lock((int) $topic_row['topic_id'], true);
-            return;
-        }
-
-        // The UI's "Unlock topic" sent 'unlock' and the extension refused it (400), so a topic
-        // could be locked but never unlocked.
-        if ($action === 'unlock')
-        {
-            $this->set_topic_lock((int) $topic_row['topic_id'], false);
-            return;
-        }
-
-        // Undo a hide/delete: the same visibility call, with the approved state.
-        if ($action === 'restore')
-        {
-            $item_approved = defined('ITEM_APPROVED') ? ITEM_APPROVED : 1;
-            $this->content_visibility->set_topic_visibility(
-                $item_approved,
-                (int) $topic_row['topic_id'],
-                (int) $topic_row['forum_id'],
-                (int) $actor_id,
-                time(),
-                (string) $reason
-            );
             return;
         }
 
