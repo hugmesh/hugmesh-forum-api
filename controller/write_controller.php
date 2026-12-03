@@ -220,9 +220,9 @@ class write_controller extends base_controller
 
             $body = $this->json_body();
             $action = strtolower($this->require_string($body, 'action'));
-            if (!in_array($action, ['hide', 'lock', 'delete'], true))
+            if (!in_array($action, ['hide', 'lock', 'unlock', 'delete', 'restore'], true))
             {
-                throw auth_exception::bad_request('action must be one of hide|lock|delete.');
+                throw auth_exception::bad_request('action must be one of hide|lock|unlock|delete|restore.');
             }
             $reason = isset($body['reason']) && is_string($body['reason']) ? $body['reason'] : '';
 
