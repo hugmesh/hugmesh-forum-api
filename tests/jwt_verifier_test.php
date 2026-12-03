@@ -197,6 +197,34 @@ class jwt_verifier_test extends TestCase
         $this->assertTrue($p->is_moderator());
     }
 
+    public function test_already_prefixed_role_names_are_not_prefixed_twice(): void
+    {
+        // The BFF forwards its custody JWT, whose roles are already ROLE_-prefixed. They used to
+        // become ROLE_ROLE_ADMIN, so is_admin() was false and every admin call answered 403.
+        $token = $this->keys->sign($this->base_claims([
+            'roles' => ['ROLE_USER', 'ROLE_ADMIN', ['name' => 'ROLE_MOD']],
+        ]));
+        $p = $this->verifier()->verify($token);
+
+        $this->assertTrue($p->is_admin());
+        $this->assertTrue($p->is_moderator());
+        $this->assertTrue($p->has_authority('ROLE_ADMIN'));
+        $this->assertFalse($p->has_authority('ROLE_ROLE_ADMIN'));
+        $this->assertFalse($p->has_authority('ROLE_ROLE_USER'));
+    }
+
+    public function test_prefix_handling_still_cannot_inject_a_domain_scope(): void
+    {
+        $token = $this->keys->sign($this->base_claims([
+            'roles' => ['DOMAIN_acme', 'domain_acme', 'ROLE_DOMAIN_acme'],
+        ]));
+        $p = $this->verifier()->verify($token);
+
+        $this->assertFalse($p->has_authority('DOMAIN_ACME'), 'a roles entry must never become a DOMAIN_ scope');
+        $this->assertTrue($p->has_authority('ROLE_DOMAIN_ACME'), 'it is just an ordinary role');
+        $this->assertFalse($p->is_admin());
+    }
+
     public function test_isadmin_boolean_grants_role_admin(): void
     {
         $token = $this->keys->sign($this->base_claims(['isAdmin' => true]));
