@@ -215,12 +215,8 @@ class jwt_verifier
                 $name = $this->role_name_of($role);
                 if ($name !== '')
                 {
-                    // Always ROLE_-prefixed, so a roles entry can never inject DOMAIN_. A name that
-                    // already carries the prefix (the BFF's custody JWT sends "ROLE_ADMIN") is kept
-                    // as is: prefixing again made ROLE_ROLE_ADMIN, so every admin call from the
-                    // forum BFF was refused with 403 and no category could be created.
-                    $upper = strtoupper(trim($name));
-                    $authorities[] = strpos($upper, 'ROLE_') === 0 ? $upper : 'ROLE_' . $upper;
+                    // Always ROLE_-prefixed, so a roles entry can never inject DOMAIN_.
+                    $authorities[] = 'ROLE_' . strtoupper(trim($name));
                 }
             }
         }
