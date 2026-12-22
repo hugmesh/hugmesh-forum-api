@@ -57,6 +57,9 @@ match the forum-bff Jackson records exactly. Timestamps are ISO-8601 strings.
 | GET | `/admin/moderation-queue` | — | `QueueItem[]` | ADMIN |
 | POST | `/admin/moderation/{id}/approve` | — | 204 | ADMIN |
 | POST | `/admin/moderation/{id}/reject` | — | 204 | ADMIN |
+| GET | `/moderation/queue` | — | `QueueItem[]` | MOD+ |
+| POST | `/moderation/posts/{id}/approve` | — | 204 | MOD+ |
+| POST | `/moderation/posts/{id}/reject` | — | 204 | MOD+ |
 | POST | `/admin/users/{sub}/ban` | `BanRequest?` | 204 | ADMIN |
 | DELETE | `/admin/users/{sub}/ban` | — | 204 | ADMIN |
 | POST | `/system/private-messages` | `SystemPm` + `Idempotency-Key` header | `{"id":n}` (200) | SYSTEM only (not ADMIN) |

@@ -148,6 +148,28 @@ hugmesh_forumapi_admin_categories:
     defaults:
         _controller: hugmesh.forumapi.controller.admin:create_category
 
+hugmesh_forumapi_moderation_queue:
+    path: /api/v1/hugmesh/moderation/queue
+    methods: [GET]
+    defaults:
+        _controller: hugmesh.forumapi.controller.admin:moderator_queue
+
+hugmesh_forumapi_moderation_post_approve:
+    path: /api/v1/hugmesh/moderation/posts/{id}/approve
+    methods: [POST]
+    defaults:
+        _controller: hugmesh.forumapi.controller.admin:moderator_approve
+    requirements:
+        id: \d+
+
+hugmesh_forumapi_moderation_post_reject:
+    path: /api/v1/hugmesh/moderation/posts/{id}/reject
+    methods: [POST]
+    defaults:
+        _controller: hugmesh.forumapi.controller.admin:moderator_reject
+    requirements:
+        id: \d+
+
 hugmesh_forumapi_admin_moderation_queue:
     path: /api/v1/hugmesh/admin/moderation-queue
     methods: [GET]

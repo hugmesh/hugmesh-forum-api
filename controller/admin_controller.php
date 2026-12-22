@@ -1,6 +1,7 @@
 <?php
 /**
- * HugMesh Forum API — admin endpoints (ROLE_ADMIN required).
+ * HugMesh Forum API — admin endpoints (ROLE_ADMIN required), plus the moderator copy of
+ * the moderation queue (ROLE_MOD or higher).
  *
  * @copyright (c) 2026 HugMesh Systems
  * @license GNU General Public License, version 2 (GPL-2.0)
@@ -33,6 +34,13 @@ use Symfony\Component\HttpFoundation\Request;
  *  - POST   /admin/moderation/{id}/reject    -> 204
  *  - POST   /admin/users/{sub}/ban           (BanRequest{reason}) -> 204
  *  - DELETE /admin/users/{sub}/ban           -> 204
+ *
+ * Moderator endpoints (ROLE_MOD or higher; forum-ui#23). The same queue and the same
+ * approve/reject as the admin routes above, gated by require_moderator instead of
+ * require_admin, so a forum moderator can work the queue without the admin role:
+ *  - GET    /moderation/queue                -> QueueItem[]
+ *  - POST   /moderation/posts/{id}/approve   -> 204
+ *  - POST   /moderation/posts/{id}/reject    -> 204
  */
 class admin_controller extends base_controller
 {
@@ -209,8 +217,7 @@ class admin_controller extends base_controller
     public function moderation_queue()
     {
         return $this->guard(function () {
-            $caller = $this->principal();
-            $this->authenticator->require_admin($caller);
+            $this->authenticator->require_admin($this->principal());
             return $this->json($this->repo->moderation_queue());
         });
     }
@@ -225,20 +232,7 @@ class admin_controller extends base_controller
         return $this->guard(function () use ($id) {
             $caller = $this->principal();
             $this->authenticator->require_admin($caller);
-
-            $post_row = $this->repo->get_post_row((int) $id);
-            if ($post_row === null)
-            {
-                throw auth_exception::not_found('Queued post not found.');
-            }
-            $topic_row = $this->repo->get_topic_row((int) $post_row['topic_id']);
-            if ($topic_row === null)
-            {
-                throw auth_exception::not_found('Owning topic not found.');
-            }
-            $actor_id = $this->users->ensure_user($caller);
-            $this->posting->approve_post($post_row, $topic_row, $actor_id);
-            return $this->no_content();
+            return $this->decide_queued($caller, $id, 'approve');
         });
     }
 
@@ -252,21 +246,81 @@ class admin_controller extends base_controller
         return $this->guard(function () use ($id) {
             $caller = $this->principal();
             $this->authenticator->require_admin($caller);
-
-            $post_row = $this->repo->get_post_row((int) $id);
-            if ($post_row === null)
-            {
-                throw auth_exception::not_found('Queued post not found.');
-            }
-            $topic_row = $this->repo->get_topic_row((int) $post_row['topic_id']);
-            if ($topic_row === null)
-            {
-                throw auth_exception::not_found('Owning topic not found.');
-            }
-            $actor_id = $this->users->ensure_user($caller);
-            $this->posting->reject_post($post_row, $topic_row, $actor_id);
-            return $this->no_content();
+            return $this->decide_queued($caller, $id, 'reject');
         });
+    }
+
+    /**
+     * GET /moderation/queue -> QueueItem[]. The moderator copy of the admin queue read.
+     */
+    public function moderator_queue()
+    {
+        return $this->guard(function () {
+            $this->authenticator->require_moderator($this->principal());
+            return $this->json($this->repo->moderation_queue());
+        });
+    }
+
+    /**
+     * POST /moderation/posts/{id}/approve -> 204. The moderator copy of approve().
+     *
+     * @param int $id Post id in the queue.
+     */
+    public function moderator_approve($id)
+    {
+        return $this->guard(function () use ($id) {
+            $caller = $this->principal();
+            $this->authenticator->require_moderator($caller);
+            return $this->decide_queued($caller, $id, 'approve');
+        });
+    }
+
+    /**
+     * POST /moderation/posts/{id}/reject -> 204. The moderator copy of reject().
+     *
+     * @param int $id Post id in the queue.
+     */
+    public function moderator_reject($id)
+    {
+        return $this->guard(function () use ($id) {
+            $caller = $this->principal();
+            $this->authenticator->require_moderator($caller);
+            return $this->decide_queued($caller, $id, 'reject');
+        });
+    }
+
+    /**
+     * Approve or reject one queued post. The caller's role has already been checked.
+     *
+     * @param \hugmesh\forumapi\auth\principal $caller
+     * @param int                             $id       Post id in the queue.
+     * @param string                          $decision 'approve' or 'reject'.
+     * @return \Symfony\Component\HttpFoundation\Response 204.
+     *
+     * @throws auth_exception 404 when the post or its topic is missing.
+     */
+    private function decide_queued($caller, $id, $decision)
+    {
+        $post_row = $this->repo->get_post_row((int) $id);
+        if ($post_row === null)
+        {
+            throw auth_exception::not_found('Queued post not found.');
+        }
+        $topic_row = $this->repo->get_topic_row((int) $post_row['topic_id']);
+        if ($topic_row === null)
+        {
+            throw auth_exception::not_found('Owning topic not found.');
+        }
+        $actor_id = $this->users->ensure_user($caller);
+        if ($decision === 'approve')
+        {
+            $this->posting->approve_post($post_row, $topic_row, $actor_id);
+        }
+        else
+        {
+            $this->posting->reject_post($post_row, $topic_row, $actor_id);
+        }
+        return $this->no_content();
     }
 
     /**
