@@ -13,7 +13,9 @@
 # and locks down native login/ACP. Routes are served under app.php/api/v1/hugmesh/**.
 
 # ---- stage 1: fetch phpBB + composer deps ---------------------------------
-FROM php:8.3-cli AS build
+# The build stage runs on the builder's own processor: what it makes (a jar or static
+# files) is the same for every architecture. Only the final stage is per platform.
+FROM --platform=$BUILDPLATFORM php:8.3-cli AS build
 
 # phpBB 3.3.19 supports PHP up to 8.3 (its docs/INSTALL.html); 3.3.11 supported PHP only up to 8.1.
 # PHPBB_SHA256 is the value phpBB publishes next to the zip (phpBB-<version>.zip.sha256).
